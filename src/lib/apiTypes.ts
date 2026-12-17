@@ -1,6 +1,6 @@
 /** Request/response shapes of our own /api functions (shared by the app and server/). */
 import type { TrackFeatures } from './provider';
-import type { Track } from './types';
+import type { CamelotKey, Track } from './types';
 
 export interface SongRef {
   title: string;
@@ -27,6 +27,25 @@ export interface SpotifyDetailsResponse {
 
 export interface RecommendRequest {
   seeds: SongRef[];
+}
+
+/** "Ask Gemini": what the DJ is looking for. At least one field is set. */
+export interface IdeasRequest {
+  bpm: number | null;
+  key: CamelotKey | null;
+  genre: string;
+}
+/** A song Gemini suggests. BPM and key are Gemini's own estimates, not checked anywhere. */
+export interface Idea {
+  title: string;
+  artists: string;
+  bpm: number | null;
+  key: CamelotKey | null;
+  /** Why it fits, in a few words. */
+  reason: string;
+}
+export interface IdeasResponse {
+  ideas: Idea[];
 }
 
 export interface ApiErrorBody {

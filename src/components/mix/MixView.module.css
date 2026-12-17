@@ -1,4 +1,9 @@
-.wrap { max-width: 860px; margin: 0 auto; padding: 56px 24px 80px; }
+.layout { --sets-w: 360px; display: flex; align-items: flex-start; }
+.setsClosed { --sets-w: 52px; }
+/* Below this the open sidebar floats over the mix, so only the rail takes up room. */
+@media (max-width: 1099px) { .layout { --sets-w: 52px; } }
+
+.wrap { flex: 1; min-width: 0; max-width: 860px; margin: 0 auto; padding: 56px 24px 80px; }
 .sub { color: var(--mut); font-size: 14px; margin-bottom: 32px; }
 
 .empty { text-align: center; padding: 48px 0 8px; color: var(--mut); }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fromKeyName, fromOpenKey } from '../../src/lib/camelot';
 import { baseTitle, cleanTitle, sameSong } from '../../src/lib/match';
-import { buildRecommendationPrompt, parseSuggestions } from '../gemini';
+import { buildIdeasPrompt, buildRecommendationPrompt, parseIdeas, parseSuggestions } from '../gemini';
 import { parseLookup } from '../freqblog';
 
 describe('key notation', () => {
@@ -68,5 +68,31 @@ describe('Gemini', () => {
     expect(parseSuggestions('```json\n{"songs":[{"title":"A","artist":"X"}]}\n```')).toEqual([{ title: 'A', artists: 'X' }]);
     expect(parseSuggestions('not json')).toEqual([]);
     expect(parseSuggestions(JSON.stringify(Array.from({ length: 30 }, (_, i) => ({ title: `S${i}`, artist: 'X' }))))).toHaveLength(10);
+  });
+});
+
+describe('Ask Gemini ideas', () => {
+  it('prompts with only the fields given, genre first', () => {
+    const p = buildIdeasPrompt({ bpm: 124, key: '8A', genre: 'deep house' });
+    expect(p).toContain('- Genre or style: deep house');
+    expect(p).toContain('- Tempo: about 124 BPM');
+    expect(p).toContain('- Key: 8A (Camelot)');
+    expect(p).toContain('Fit the genre and feel first; get tempo and key as close as you can.');
+    const keyOnly = buildIdeasPrompt({ bpm: null, key: '5B', genre: '' });
+    expect(keyOnly).not.toMatch(/Genre or style|Tempo:/);
+    expect(keyOnly).toContain('Fit the requested tempo and key first.');
+  });
+
+  it('keeps plausible estimates and drops the rest', () => {
+    const text = JSON.stringify([
+      { title: ' Strings of Life ', artist: 'Rhythim Is Rhythim', bpm: 124.6, key: '8a', reason: 'Detroit classic, same key' },
+      { title: 'Odd', artist: 'Someone', bpm: 999, key: 'C minor' },
+      { title: 'No Artist' },
+    ]);
+    expect(parseIdeas(text)).toEqual([
+      { title: 'Strings of Life', artists: 'Rhythim Is Rhythim', bpm: 125, key: '8A', reason: 'Detroit classic, same key' },
+      { title: 'Odd', artists: 'Someone', bpm: null, key: null, reason: '' },
+    ]);
+    expect(parseIdeas('not json')).toEqual([]);
   });
 });

@@ -1,4 +1,5 @@
 import { newId } from './format';
+import type { TrackFeatures } from './provider';
 import type { NoteKey, PlanState, Track } from './types';
 
 export const DEFAULT_TITLE = 'Untitled mix';
@@ -31,4 +32,21 @@ export function uniqueIds<T extends { id: string }>(items: T[]): T[] {
     seen.add(id);
     return id === item.id ? item : { ...item, id };
   });
+}
+
+/** Fills a track's missing catalogue facts from a lookup; never overwrites what's there. Same object back when nothing changed. */
+export function fillGaps(track: Track, patch: TrackFeatures | undefined): Track {
+  if (!patch) return track;
+  let next: Track | null = null;
+  for (const k of ['bpm', 'key', 'dur', 'img', 'spotifyId'] as const) {
+    if (track[k] == null && patch[k] != null) {
+      next ??= { ...track };
+      (next as Record<typeof k, unknown>)[k] = patch[k];
+    }
+  }
+  if (!track.genres.length && patch.genres?.length) {
+    next ??= { ...track };
+    next.genres = patch.genres;
+  }
+  return next ?? track;
 }

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import type { FeaturesResponse, TracksResponse } from '../../src/lib/apiTypes';
+import { describe, expect, it, vi } from 'vitest';
+import type { FeaturesResponse, IdeasResponse, TracksResponse } from '../../src/lib/apiTypes';
 import type { ServerEnv } from '../core';
 import { createFreqBlog } from '../freqblog';
 import { createServices, handleApi } from '../routes';
@@ -239,5 +239,99 @@ describe('timeouts', () => {
     const res = await call('POST', '/api/recommend', { seeds: [{ title: 'Nights', artists: 'Frank Ocean' }] });
     expect(res.status).toBe(502);
     expect(((await res.json()) as { error: string }).error).toContain('API key not valid');
+  });
+});
+
+describe('/api/recommend deadline', () => {
+  const NIGHTS = { seeds: [{ title: 'Nights', artists: 'Frank Ocean' }] };
+
+  /** setup() on a fake clock; `slow` routes advance it to simulate time spent. */
+  function timed(routes: Record<string, Route>) {
+    const clock = { t: 0 };
+    const { fetch, calls } = fakeFetch({
+      'POST accounts.spotify.com/api/token': () => ({ access_token: 'tok', expires_in: 3600 }),
+      'GET api.spotify.com/v1/search': () => ({ tracks: { items: [] } }),
+      'GET api.freqblog.com/lookup': freqLookup,
+      ...routes,
+    });
+    const svc = createServices({ env: ENV, fetch, now: () => clock.t });
+    const call = () => handleApi(new Request('http://localhost/api/recommend', { method: 'POST', body: JSON.stringify(NIGHTS) }), svc);
+    const geminiCalls = () => calls.filter((c) => c.url.host === 'generativelanguage.googleapis.com').length;
+    return { clock, call, geminiCalls };
+  }
+
+  it('answers with the suggestions verified by the deadline, and does not cache a partial result', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { clock, call, geminiCalls } = timed({
+        // Location never answers.
+        'GET api.freqblog.com/lookup': (url, init) =>
+          url.searchParams.get('track') === 'Location' ? new Promise<Response>(() => {}) : freqLookup(url, init),
+        [GEMINI]: () => {
+          clock.t += 15_000; // Gemini used most of the budget
+          return { candidates: [{ content: { parts: [{ text: JSON.stringify([
+            { title: 'Often', artist: 'The Weeknd' },
+            { title: 'Location', artist: 'Khalid' },
+          ]) }] } }] };
+        },
+      });
+      const pending = call();
+      await vi.advanceTimersByTimeAsync(6_000);
+      const res = await pending;
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as TracksResponse).tracks.map((x) => x.title)).toEqual(['Often']);
+
+      const again = call();
+      await vi.advanceTimersByTimeAsync(6_000);
+      await again;
+      expect(geminiCalls()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("skips Gemini with a 504 when the seed lookup leaves too little time", async () => {
+    const { clock, call, geminiCalls } = timed({
+      'GET api.freqblog.com/lookup': (url, init) => {
+        clock.t += 15_000;
+        return freqLookup(url, init);
+      },
+    });
+    const res = await call();
+    expect(res.status).toBe(504);
+    expect(geminiCalls()).toBe(0);
+  });
+});
+
+describe('/api/ideas', () => {
+  const ideasReply = () => ({
+    candidates: [{ content: { parts: [{ text: JSON.stringify([{ title: 'Strings of Life', artist: 'Rhythim Is Rhythim', bpm: 124, key: '8A', reason: 'Same key' }]) }] } }],
+  });
+
+  it('returns Gemini ideas with its estimates, without any FreqBlog or Spotify calls', async () => {
+    const { call, calls } = setup({ [GEMINI]: ideasReply });
+    const res = await call('POST', '/api/ideas', { bpm: '124', key: '8a', genre: '  deep   house ' });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as IdeasResponse).ideas).toEqual([
+      { title: 'Strings of Life', artists: 'Rhythim Is Rhythim', bpm: 124, key: '8A', reason: 'Same key' },
+    ]);
+    expect(calls.map((c) => c.url.host)).toEqual(['generativelanguage.googleapis.com']);
+    const sent = String(calls[0].init.body);
+    expect(sent).toContain('deep house');
+    expect(sent).toContain('about 124 BPM');
+  });
+
+  it('asks Gemini again each time, so repeats bring new ideas', async () => {
+    const { call, calls } = setup({ [GEMINI]: ideasReply });
+    await call('POST', '/api/ideas', { bpm: null, key: null, genre: 'techno' });
+    await call('POST', '/api/ideas', { bpm: null, key: null, genre: 'techno' });
+    expect(calls).toHaveLength(2);
+  });
+
+  it('needs at least one usable field, and Gemini configured', async () => {
+    const { call, calls } = setup({ [GEMINI]: ideasReply });
+    expect((await call('POST', '/api/ideas', { bpm: 5, key: 'H', genre: ' ' })).status).toBe(400);
+    expect(calls).toHaveLength(0);
+    expect((await setup({}, { FREQBLOG_API_KEY: 'k' }).call('POST', '/api/ideas', { genre: 'techno' })).status).toBe(503);
   });
 });

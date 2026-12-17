@@ -28,13 +28,15 @@ Imports only fill gaps; titles, artists, BPM, keys and notes you brought in are 
 change, because transition notes are keyed by them; the Spotify id goes in the optional `spotifyId` field
 (plan files are still v1). Matches and misses are remembered for 7 days, so reopening a plan doesn't spend quota again.
 
-The browser only talks to `/api/search`, `/api/features`, `/api/spotify-details` and `/api/recommend`. Those run in `server/routes.ts`,
+The browser only talks to `/api/search`, `/api/features`, `/api/spotify-details`, `/api/recommend` and `/api/ideas`. Those run in `server/routes.ts`,
 as Vercel Edge functions (`api/*.ts`) in production and inside the Vite dev server locally, so keys never
 reach the browser.
 
 **Spotify data never goes into Gemini.** Spotify's Developer Policy (III.14) forbids ingesting Spotify content
 into an AI model. Gemini prompts are built only from FreqBlog records (`buildRecommendationPrompt(FreqSong[])`,
-covered by a test), and Spotify is only queried afterwards, for album art.
+covered by a test), and Spotify is only queried afterwards, for album art. The "Ask Gemini" chat (`/api/ideas`)
+prompts only with the BPM, key and genre the user types. Its BPM and key are Gemini's estimates and aren't checked,
+so it spends no FreqBlog quota until a suggested song is added to the mix.
 
 ### FreqBlog quota
 

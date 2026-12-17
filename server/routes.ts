@@ -1,19 +1,23 @@
-/** The three /api endpoints. Shared by the Vercel functions (api/) and the Vite dev server. */
+/** The /api endpoints. Shared by the Vercel functions (api/) and the Vite dev server. */
 import {
   FEATURES_BATCH,
   type ApiErrorBody,
   type FeaturesRequest,
   type FeaturesResponse,
+  type Idea,
+  type IdeasRequest,
+  type IdeasResponse,
   type RecommendRequest,
   type SongRef,
   type SpotifyDetailsRequest,
   type SpotifyDetailsResponse,
   type TracksResponse,
 } from '../src/lib/apiTypes';
+import { parseCamelot } from '../src/lib/camelot';
 import { spotifyIdOf } from '../src/lib/spotifyId';
 import type { Track } from '../src/lib/types';
 import { BadRequest, ConfigError, HOUR, mapLimit, TtlCache, UpstreamError, type Deps } from './core';
-import { createGemini, type Gemini } from './gemini';
+import { createGemini, GEMINI_TIMEOUT_MS, type Gemini } from './gemini';
 import { createFreqBlog, freqToTrack, type FreqBlog, type FreqSong } from './freqblog';
 import { createSpotify, type Spotify } from './spotify';
 
@@ -22,10 +26,12 @@ export interface Services {
   spotify: Spotify;
   gemini: Gemini;
   recommendations: TtlCache<Track[]>;
+  now: () => number;
 }
 
 export function createServices(deps: Deps): Services {
   return {
+    now: deps.now ?? Date.now,
     freq: createFreqBlog(deps),
     spotify: createSpotify(deps),
     gemini: createGemini(deps),
@@ -34,6 +40,13 @@ export function createServices(deps: Deps): Services {
 }
 
 const SEARCH_RESULTS = 8;
+/**
+ * /api/recommend answers within this, partial if need be. Vercel ends an Edge function with a 504
+ * if it hasn't started responding after 25s, and the steps' own timeouts add up to more than that.
+ */
+const RECOMMEND_BUDGET_MS = 21_000;
+/** Kept back from Gemini's share of the budget for verifying its suggestions. */
+const VERIFY_RESERVE_MS = 5_000;
 /**
  * How many search results get BPM/key up front. 0 because FreqBlog's free tier is 1,000 lookups a month:
  * results show "–" and a song is looked up once, when it's added (via /api/features).
@@ -45,6 +58,13 @@ const json = <T>(body: T, status = 200) =>
     status,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
+
+/** `p`'s value, or `fallback` if it hasn't settled by `deadline`. */
+function by<T>(deadline: number, now: () => number, p: Promise<T>, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<T>((resolve) => (timer = setTimeout(() => resolve(fallback), Math.max(0, deadline - now()))));
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
+}
 
 const fail = (status: number, error: string) => json<ApiErrorBody>({ error }, status);
 
@@ -136,6 +156,7 @@ async function spotifyDetails(svc: Services, body: SpotifyDetailsRequest): Promi
 async function recommend(svc: Services, body: RecommendRequest): Promise<Track[]> {
   if (!svc.freq.configured) throw new ConfigError('FREQBLOG_API_KEY is not set');
   if (!svc.gemini.configured) throw new ConfigError('GEMINI_API_KEY is not set');
+  const deadline = svc.now() + RECOMMEND_BUDGET_MS;
   const refs = songRefs(body?.seeds, 2);
   const seeds = (await mapLimit(refs, 2, (s) => svc.freq.lookup(s))).filter((s): s is FreqSong => s !== null);
   if (!seeds.length) return []; // not in FreqBlog, so nothing trustworthy to prompt with
@@ -144,23 +165,47 @@ async function recommend(svc: Services, body: RecommendRequest): Promise<Track[]
   const cached = svc.recommendations.get(cacheKey);
   if (cached) return cached;
 
-  const suggestions = await svc.gemini.suggest(seeds);
-  const verified = await mapLimit(suggestions, 4, (s) => svc.freq.lookup(s).catch(() => null));
-  const seen = new Set(seeds.map((s) => s.id));
-  const unique = verified.filter((s): s is FreqSong => {
-    if (!s || seen.has(s.id)) return false;
-    seen.add(s.id);
-    return true;
-  });
+  const geminiMs = Math.min(GEMINI_TIMEOUT_MS, deadline - VERIFY_RESERVE_MS - svc.now());
+  if (geminiMs < 2_000) throw new UpstreamError('FreqBlog', 504, 'was too slow to leave time for suggestions');
+  const suggestions = await svc.gemini.suggest(seeds, { timeoutMs: geminiMs });
 
-  const tracks = await mapLimit(unique, 4, async (s) => {
+  // Suggestions not verified by the deadline are left out, and then the result isn't cached.
+  let complete = true;
+  const seen = new Set(seeds.map((s) => s.id));
+  const found = await mapLimit(suggestions, 4, async (ref): Promise<Track | null> => {
+    if (svc.now() >= deadline) {
+      complete = false; // don't spend FreqBlog quota on lookups that can't make it
+      return null;
+    }
+    const s = await by(deadline, svc.now, svc.freq.lookup(ref).catch(() => null), undefined);
+    if (s === undefined) complete = false;
+    if (!s || seen.has(s.id)) return null;
+    seen.add(s.id);
     const sp = svc.spotify.configured
-      ? await svc.spotify.find({ title: s.title, artists: s.artist }).catch(() => null)
+      ? await by(deadline, svc.now, svc.spotify.find({ title: s.title, artists: s.artist }).catch(() => null), undefined)
       : null;
+    if (sp === undefined) complete = false;
     return sp ? { ...sp, bpm: s.bpm, key: s.key, genres: s.genres } : freqToTrack(s);
   });
-  svc.recommendations.set(cacheKey, tracks);
+  const tracks = found.filter((t): t is Track => t !== null);
+  if (complete) svc.recommendations.set(cacheKey, tracks);
   return tracks;
+}
+
+/**
+ * "Ask Gemini": songs to try for a BPM, key and/or genre. Gemini's estimates only; nothing is looked up.
+ * Not cached, so asking again brings new ideas.
+ */
+async function ideas(svc: Services, body: IdeasRequest): Promise<Idea[]> {
+  if (!svc.gemini.configured) throw new ConfigError('GEMINI_API_KEY is not set');
+  const bpmRaw = Number(body?.bpm);
+  const req: IdeasRequest = {
+    bpm: body?.bpm != null && Number.isFinite(bpmRaw) && bpmRaw >= 40 && bpmRaw <= 220 ? Math.round(bpmRaw) : null,
+    key: parseCamelot(body?.key),
+    genre: typeof body?.genre === 'string' ? body.genre.trim().replace(/\s+/g, ' ').slice(0, 60) : '',
+  };
+  if (!req.bpm && !req.key && !req.genre) throw new BadRequest('Give a BPM, key or genre');
+  return svc.gemini.ideas(req);
 }
 
 export async function handleApi(request: Request, svc: Services): Promise<Response> {
@@ -176,6 +221,8 @@ export async function handleApi(request: Request, svc: Services): Promise<Respon
         return json<SpotifyDetailsResponse>(await spotifyDetails(svc, await readJson(request)));
       case 'POST /api/recommend':
         return json<TracksResponse>({ tracks: await recommend(svc, await readJson(request)) });
+      case 'POST /api/ideas':
+        return json<IdeasResponse>({ ideas: await ideas(svc, await readJson(request)) });
       default:
         return fail(404, `No route for ${route}`);
     }

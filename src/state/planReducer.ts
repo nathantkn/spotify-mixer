@@ -1,4 +1,4 @@
-import { DEFAULT_TITLE, noteKey } from '../lib/plan';
+import { DEFAULT_TITLE, fillGaps, noteKey } from '../lib/plan';
 import type { TrackFeatures } from '../lib/provider';
 import type { PlanState, Rating, Track, TransitionNote } from '../lib/types';
 
@@ -60,24 +60,8 @@ export function planReducer(state: PlanState, action: PlanAction): PlanState {
       return { ...state, tracks: state.tracks.filter((t) => t.id !== action.id) };
     case 'fillTrackData': {
       // Only fills gaps; never overwrites what the user imported or typed.
-      let changed = false;
-      const tracks = state.tracks.map((t) => {
-        const patch = action.patches[t.id];
-        if (!patch) return t;
-        const next = { ...t };
-        for (const k of ['bpm', 'key', 'dur', 'img', 'spotifyId'] as const) {
-          if (next[k] == null && patch[k] != null) {
-            (next as Record<typeof k, unknown>)[k] = patch[k];
-            changed = true;
-          }
-        }
-        if (!next.genres.length && patch.genres?.length) {
-          next.genres = patch.genres;
-          changed = true;
-        }
-        return next;
-      });
-      return changed ? { ...state, tracks } : state;
+      const tracks = state.tracks.map((t) => fillGaps(t, action.patches[t.id]));
+      return tracks.some((t, i) => t !== state.tracks[i]) ? { ...state, tracks } : state;
     }
     case 'setRating':
       return updateNote(state, action.from, action.to, { rating: action.rating });

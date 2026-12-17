@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtDuration, hueOf, parseLength, timeAgo } from '../format';
+import { fmtDuration, formatArtists, hueOf, parseLength, timeAgo } from '../format';
 import { avgMix } from '../plan';
 import { samplePlan } from '../sample';
 
@@ -37,5 +37,19 @@ describe('avgMix', () => {
     const swapped = { ...plan, tracks: [plan.tracks[1], plan.tracks[0], ...plan.tracks.slice(2)] };
     expect(avgMix(swapped)).toBe(4);
     expect(avgMix({ ...plan, tracks: [...plan.tracks].reverse() })).toBeNull();
+  });
+});
+
+describe('formatArtists', () => {
+  it('turns semicolons and bare commas into ", "', () => {
+    expect(formatArtists('Drake;Majid Jordan')).toBe('Drake, Majid Jordan');
+    expect(formatArtists('Drake ; Majid Jordan;  21 Savage')).toBe('Drake, Majid Jordan, 21 Savage');
+    expect(formatArtists('Mustard,Travis Scott')).toBe('Mustard, Travis Scott');
+    expect(formatArtists('Frank Ocean')).toBe('Frank Ocean');
+  });
+
+  it('drops empty entries and surrounding space', () => {
+    expect(formatArtists(' A;; B; ')).toBe('A, B');
+    expect(formatArtists('')).toBe('');
   });
 });

@@ -1,3 +1,4 @@
+import type { Idea, IdeasRequest } from './apiTypes';
 import { apiProvider } from './apiProvider';
 import { mockProvider } from './mockProvider';
 import type { Track } from './types';
@@ -14,6 +15,8 @@ export interface TrackProvider {
   cachedCandidates(seeds: Track[]): Track[] | null;
   /** Features for tracks the provider knows, keyed by track id. Unknown tracks are left out. */
   features(tracks: Track[]): Promise<Record<string, TrackFeatures>>;
+  /** "Ask Gemini": songs to try for a BPM, key and/or genre, with Gemini's own estimates. */
+  ideas(req: IdeasRequest): Promise<Idea[]>;
   /** Spotify id, album art and length for tracks, keyed by track id. Unmatched tracks are left out. */
   spotifyDetails(tracks: Track[]): Promise<Record<string, TrackFeatures>>;
 }

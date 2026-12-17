@@ -30,6 +30,12 @@ export const mockProvider: TrackProvider = {
   cachedCandidates() {
     return null;
   },
+  async ideas(req) {
+    const genre = req.genre.toLowerCase();
+    return LIBRARY.filter((t) => !genre || t.genres.some((g) => genre.includes(g) || g.includes(genre)))
+      .slice(0, 6)
+      .map(({ title, artists, bpm, key, genres }) => ({ title, artists, bpm, key, reason: `Mock pick: ${genres.join(', ')}` }));
+  },
   async spotifyDetails() {
     return {};
   },

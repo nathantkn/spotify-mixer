@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ALL_KEYS } from '../../lib/camelot';
-import { hueOf, newId, parseLength } from '../../lib/format';
+import { formatArtists, hueOf, newId, parseLength } from '../../lib/format';
 import { trackProvider } from '../../lib/provider';
 import { inPlanMatcher } from '../../lib/recommend';
 import type { CamelotKey, Track } from '../../lib/types';
@@ -73,7 +73,7 @@ export function AddSongSheet() {
     add({
       id: newId('m'),
       title: t,
-      artists: artist.trim() || 'Unknown artist',
+      artists: formatArtists(artist) || 'Unknown artist',
       bpm: bpmValue,
       key,
       dur: parseLength(length) ?? DEFAULT_LENGTH,

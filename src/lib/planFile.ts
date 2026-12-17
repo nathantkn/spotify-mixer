@@ -1,10 +1,16 @@
 import { parseCamelot } from './camelot';
 import { ImportError } from './errors';
-import { hueOf, newId } from './format';
+import { formatArtists, hueOf, newId } from './format';
 import { DEFAULT_TITLE, noteKey, uniqueIds } from './plan';
 import { clampRating } from './rating';
 import { spotifyIdOf } from './spotifyId';
 import type { NoteKey, PlanFileV1, PlanState, Track, TransitionNote } from './types';
+
+/** A track as written to plan and sets files: known fields only. */
+export const fileTrack = ({ id, title, artists, bpm, key, dur, genres, img, hue, spotifyId }: Track): Track => ({
+  id, title, artists, bpm, key, dur, genres, img: img ?? null, hue,
+  ...(spotifyId ? { spotifyId } : {}), // optional, so v1 files without it stay valid
+});
 
 /** Only notes whose two tracks are both still in the plan, and that have a rating or text. */
 export function toPlanFile(plan: PlanState, updated = Date.now()): PlanFileV1 {
@@ -21,10 +27,7 @@ export function toPlanFile(plan: PlanState, updated = Date.now()): PlanFileV1 {
     id: plan.id,
     title: plan.title.trim() || DEFAULT_TITLE,
     updated,
-    tracks: plan.tracks.map(({ id, title, artists, bpm, key, dur, genres, img, hue, spotifyId }) => ({
-      id, title, artists, bpm, key, dur, genres, img: img ?? null, hue,
-      ...(spotifyId ? { spotifyId } : {}), // optional, so v1 files without it stay valid
-    })),
+    tracks: plan.tracks.map(fileTrack),
     transitions,
   };
 }
@@ -34,21 +37,18 @@ const positive = (v: unknown) => {
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 };
 const str = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : String(v));
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
-/** Forgiving v1 reader: drops untitled tracks, nulls bad keys/BPM/durations, clamps ratings, fills ids. */
-export function fromPlanFile(data: unknown): PlanState {
-  if (!isRecord(data) || !Array.isArray(data.tracks)) {
-    throw new ImportError('This doesn’t look like a mix plan file.');
-  }
-  const tracks: Track[] = data.tracks
+/** Forgiving track reader shared by plan and sets files: drops untitled tracks, nulls bad keys/BPM/durations, fills ids. */
+export function readTracks(raw: unknown[]): Track[] {
+  return raw
     .filter((t): t is Record<string, unknown> => isRecord(t) && str(t.title).trim() !== '')
     .map((t) => {
       const title = str(t.title).trim();
       return {
         id: str(t.id).trim() || newId('t'),
         title,
-        artists: str(t.artists).trim() || 'Unknown artist',
+        artists: formatArtists(str(t.artists)) || 'Unknown artist',
         bpm: positive(t.bpm),
         key: parseCamelot(t.key),
         dur: positive(t.dur),
@@ -58,6 +58,14 @@ export function fromPlanFile(data: unknown): PlanState {
         ...(spotifyIdOf(str(t.spotifyId)) ? { spotifyId: spotifyIdOf(str(t.spotifyId)) } : {}),
       };
     });
+}
+
+/** Forgiving v1 reader: drops untitled tracks, nulls bad keys/BPM/durations, clamps ratings, fills ids. */
+export function fromPlanFile(data: unknown): PlanState {
+  if (!isRecord(data) || !Array.isArray(data.tracks)) {
+    throw new ImportError('This doesn’t look like a mix plan file.');
+  }
+  const tracks = readTracks(data.tracks);
 
   const notes: PlanState['notes'] = {};
   for (const x of Array.isArray(data.transitions) ? data.transitions : []) {

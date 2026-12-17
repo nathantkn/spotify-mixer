@@ -1,6 +1,6 @@
 import { parseCamelot, toCamelot } from './camelot';
 import { ImportError } from './errors';
-import { hueOf, newId } from './format';
+import { formatArtists, hueOf, newId } from './format';
 import { uniqueIds } from './plan';
 import { spotifyIdOf } from './spotifyId';
 import type { Track } from './types';
@@ -83,8 +83,8 @@ export function tracksFromCSV(text: string): Track[] {
     tracks.push({
       id: get('id') || newId('t'),
       title,
-      // Exportify separates artists with bare commas.
-      artists: get('artists').replace(/\s*,\s*/g, ', ') || 'Unknown artist',
+      // Exporters separate artists with bare commas or semicolons.
+      artists: formatArtists(get('artists')) || 'Unknown artist',
       bpm: bpm > 0 ? Math.round(bpm) : null,
       key: parseCamelot(get('camelot')) ?? toCamelot(get('key'), get('mode')),
       dur: parseDuration(get('dur')),

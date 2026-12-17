@@ -34,3 +34,15 @@ export function plural(n: number, word: string): string {
 export function newId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
+
+/**
+ * Artist lists are shown as "A, B". Exporters separate them with ";" or bare commas; both become ", ".
+ * (Names that contain a comma, like "Tyler, The Creator", keep it.)
+ */
+export function formatArtists(s: string): string {
+  return s
+    .split(/[;,]/)
+    .map((name) => name.trim())
+    .filter(Boolean)
+    .join(', ');
+}

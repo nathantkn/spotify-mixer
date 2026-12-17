@@ -29,10 +29,13 @@
 .recent { position: relative; }
 .rm {
   position: absolute; right: 40px; top: 50%; margin-top: -14px;
-  width: 28px; height: 28px; border-radius: 50%;
+  width: 28px; height: 28px; padding: 0; border-radius: 50%;
+  display: grid; place-items: center;
   color: var(--mut); opacity: 0;
   transition: opacity .15s;
 }
+/* Keeps long titles clear of the remove button, which sits over the row. */
+.recent .chev { margin-left: 36px; }
 .recent:hover .rm, .rm:focus-visible { opacity: 1; }
 .rm:hover { background: var(--raised); color: var(--r1); }
 @media (hover: none) { .rm { opacity: 1; } }

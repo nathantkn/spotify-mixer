@@ -41,6 +41,16 @@ describe('http client', () => {
     expect(bad).toHaveBeenCalledTimes(1);
   });
 
+  it("puts the server's error text in the message", async () => {
+    const down = async () => json({ error: 'Gemini responded with 503: overloaded' }, 502);
+    await expect(createClient({ baseUrl: 'x', fetch: down }).post('/api/recommend', {})).rejects.toMatchObject({
+      status: 502,
+      message: 'POST x/api/recommend failed with 502: Gemini responded with 503: overloaded',
+    });
+    const html = async () => new Response('<html>Bad Gateway</html>', { status: 502 });
+    await expect(createClient({ baseUrl: 'x', fetch: html }).get('/p')).rejects.toMatchObject({ message: 'GET x/p failed with 502' });
+  });
+
   it('does not retry a bare 503, but honours 503 with Retry-After', async () => {
     const bare = vi.fn(async () => json({ error: 'FREQBLOG_API_KEY is not set' }, 503));
     await expect(createClient({ baseUrl: 'x', fetch: bare }).get('/p')).rejects.toMatchObject({ status: 503 });

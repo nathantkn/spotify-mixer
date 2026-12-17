@@ -15,13 +15,15 @@ function norm(s: string): string {
   return s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
-const identity = (t: Track) => `${norm(t.title)}|${norm(t.artists)}`;
+type Named = Pick<Track, 'title' | 'artists'> & { id?: string };
+
+const identity = (t: Named) => `${norm(t.title)}|${norm(t.artists)}`;
 
 /** Matches by id, and by normalised title + artist since pool and CSV ids may differ. */
-export function inPlanMatcher(plan: Track[]): (t: Track) => boolean {
+export function inPlanMatcher(plan: Track[]): (t: Named) => boolean {
   const ids = new Set(plan.map((t) => t.id));
   const names = new Set(plan.map(identity));
-  return (t) => ids.has(t.id) || names.has(identity(t));
+  return (t) => (t.id != null && ids.has(t.id)) || names.has(identity(t));
 }
 
 /**

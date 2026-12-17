@@ -78,7 +78,12 @@ export function createClient({
         await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 1000 * 2 ** attempt);
         continue;
       }
-      throw new HttpError(`${init.method ?? 'GET'} ${url} failed with ${res.status}`, res.status);
+      // Our API's error bodies name the upstream that failed; keep that for the console.
+      const detail = await res
+        .json()
+        .then((b: { error?: unknown }) => (typeof b?.error === 'string' ? `: ${b.error}` : ''))
+        .catch(() => '');
+      throw new HttpError(`${init.method ?? 'GET'} ${url} failed with ${res.status}${detail}`, res.status);
     }
   }
 

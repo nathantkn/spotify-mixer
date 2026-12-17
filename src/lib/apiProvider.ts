@@ -1,4 +1,4 @@
-import type { FeaturesResponse, RecommendRequest, SpotifyDetailsResponse, TracksResponse } from './apiTypes';
+import type { FeaturesResponse, IdeasResponse, RecommendRequest, SpotifyDetailsResponse, TracksResponse } from './apiTypes';
 import { FEATURES_BATCH } from './apiTypes';
 import { chunk, createClient } from './http';
 import type { TrackFeatures, TrackProvider } from './provider';
@@ -104,6 +104,10 @@ export function createApiProvider(
 
     cachedCandidates(seeds) {
       return candidateResults.get(seedKey(seeds)) ?? null;
+    },
+
+    async ideas(req) {
+      return (await client.post<IdeasResponse>('/ideas', req)).ideas;
     },
 
     features(tracks) {

@@ -95,4 +95,9 @@ describe('titleFromFileName', () => {
     expect(titleFromFileName('late_night-100.csv')).toBe('late night 100');
     expect(titleFromFileName('.csv')).toBe('Imported mix');
   });
+
+  it('turns semicolon-separated artists into "A, B"', () => {
+    const [t] = tracksFromCSV('title,artist\nHold On,Drake;Majid Jordan\n');
+    expect(t.artists).toBe('Drake, Majid Jordan');
+  });
 });

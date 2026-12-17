@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { cx } from '../../lib/cx';
 import { downloadText } from '../../lib/download';
 import { plural } from '../../lib/format';
 import { avgMix, totalSeconds } from '../../lib/plan';
@@ -9,6 +10,8 @@ import { usePlan } from '../../state/usePlan';
 import { useSpotifyMatching } from '../../state/useSpotifyMatching';
 import { useTrackEnrichment } from '../../state/useTrackEnrichment';
 import shared from '../../styles/shared.module.css';
+import { AskGemini } from '../ideas/AskGemini';
+import { SetsSidebar } from '../sets/SetsSidebar';
 import { AddSongSheet } from '../sheet/AddSongSheet';
 import { Sheet } from '../sheet/Sheet';
 import { TrackSheet } from '../sheet/TrackSheet';
@@ -19,6 +22,16 @@ import { PlanTitle } from './PlanTitle';
 import { TopBar } from './TopBar';
 import { TrackTable } from './TrackTable';
 import { UndoToast } from './UndoToast';
+
+const SETS_OPEN_KEY = 'mixplanner.setsOpen';
+
+function readSetsOpen() {
+  try {
+    return localStorage.getItem(SETS_OPEN_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
 
 type SheetView = { kind: 'transition'; fromId: string } | { kind: 'track'; id: string } | { kind: 'add' };
 
@@ -32,6 +45,17 @@ export function MixView({ session, onExit }: { session: PlanSession; onExit: () 
   const [opens, setOpens] = useState(0);
   const trigger = useRef<HTMLElement | null>(null);
   const [removed, setRemoved] = useState<{ track: Track; index: number; n: number } | null>(null);
+  const [setsOpen, setSetsOpen] = useState(() => readSetsOpen());
+
+  const toggleSets = () => {
+    const next = !setsOpen;
+    setSetsOpen(next);
+    try {
+      localStorage.setItem(SETS_OPEN_KEY, next ? '1' : '0');
+    } catch {
+      // Storage blocked: the sidebar just won't remember its state.
+    }
+  };
 
   const show = (v: SheetView) => {
     // Captured now, before the page behind the sheet goes inert.
@@ -93,32 +117,38 @@ export function MixView({ session, onExit }: { session: PlanSession; onExit: () 
 
   return (
     <>
-      <main className={styles.wrap} inert={open}>
-        <TopBar
-          status={saveStatus}
-          onBack={() => {
-            saveNow();
-            onExit();
-          }}
-          onExport={exportPlan}
-        />
-        <div className={shared.eyebrow}>Mix plan</div>
-        <PlanTitle autoFocus={session.focusTitle} />
-        <p className={styles.sub}>{subline}</p>
-
-        {n ? (
-          <TrackTable
-            onOpenTrack={(id) => show({ kind: 'track', id })}
-            onOpenTransition={(fromId) => show({ kind: 'transition', fromId })}
+      {/* The whole page, sidebar included, goes inert while a sheet is open. */}
+      <div className={cx(styles.layout, !setsOpen && styles.setsClosed)} inert={open}>
+        <main className={styles.wrap}>
+          <TopBar
+            status={saveStatus}
+            onBack={() => {
+              saveNow();
+              onExit();
+            }}
+            onExport={exportPlan}
           />
-        ) : (
-          <div className={styles.empty}>
-            <b>Your mix is empty</b>
-            Add your first song to get started.
-          </div>
-        )}
-        <AddSongRow onClick={() => show({ kind: 'add' })} />
-      </main>
+          <div className={shared.eyebrow}>Mix plan</div>
+          <PlanTitle autoFocus={session.focusTitle} />
+          <p className={styles.sub}>{subline}</p>
+
+          {n ? (
+            <TrackTable
+              onOpenTrack={(id) => show({ kind: 'track', id })}
+              onOpenTransition={(fromId) => show({ kind: 'transition', fromId })}
+            />
+          ) : (
+            <div className={styles.empty}>
+              <b>Your mix is empty</b>
+              Add your first song to get started.
+            </div>
+          )}
+          <AddSongRow onClick={() => show({ kind: 'add' })} />
+          {/* In <main>, so it goes inert with the page while a sheet is open. */}
+          <AskGemini />
+        </main>
+        <SetsSidebar open={setsOpen} onToggle={toggleSets} />
+      </div>
 
       <Sheet open={open} label={label} returnFocus={trigger} onClose={() => setOpen(false)}>
         {view?.kind === 'transition' && <TransitionSheet fromId={view.fromId} />}

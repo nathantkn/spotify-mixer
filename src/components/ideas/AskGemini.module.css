@@ -1,0 +1,88 @@
+/* Kept clear of the Sets sidebar via --sets-w. Floating "Ask Gemini" button and chat window, bottom right. Under the sheet (z-index 10), over the toast. */
+.fab {
+  position: fixed; right: calc(24px + var(--sets-w, 0px)); bottom: 24px; z-index: 6;
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 44px; padding: 0 18px;
+  border-radius: 99px;
+  background: var(--raised); border: 1px solid var(--line);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .45);
+  font-size: 14px; font-weight: 600;
+  transition: border-color .15s;
+}
+.fab:hover { border-color: rgba(255, 255, 255, .2); }
+.fab svg { color: var(--r5); }
+
+.panel {
+  position: fixed; right: calc(24px + var(--sets-w, 0px)); bottom: 80px; z-index: 6;
+  display: flex; flex-direction: column;
+  width: min(380px, calc(100% - 32px - var(--sets-w, 0px)));
+  height: min(560px, calc(100dvh - 112px));
+  border-radius: 16px;
+  background: var(--surface); border: 1px solid var(--line);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, .55);
+  overflow: hidden;
+  animation: panel-in .2s var(--ease-sheet);
+}
+@keyframes panel-in { from { opacity: 0; transform: translateY(8px); } }
+
+.head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 10px 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.headTitle { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.headTitle svg { color: var(--r5); }
+.close {
+  width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center;
+  color: var(--mut);
+}
+.close:hover { background: var(--raised); color: var(--text); }
+
+.log {
+  position: relative; flex: 1; overflow: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 16px;
+  padding: 16px;
+}
+.intro { color: var(--mut); font-size: 13px; }
+.turn { display: flex; flex-direction: column; gap: 8px; }
+.you {
+  align-self: flex-end; max-width: 85%;
+  padding: 7px 12px;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--raised);
+  font-size: 13px;
+}
+.status { display: inline-flex; align-items: center; gap: 8px; color: var(--mut); font-size: 13px; }
+
+.ideas { list-style: none; padding: 0; }
+.idea { display: flex; align-items: center; gap: 10px; padding: 8px; margin: 0 -8px; border-radius: 10px; font-size: 14px; }
+.idea:hover { background: var(--raised); }
+.meta { display: block; color: var(--faint); font-size: 12px; margin-top: 1px; }
+.add {
+  display: grid; place-items: center; flex: none;
+  width: 28px; height: 28px; border-radius: 50%;
+  color: var(--mut);
+}
+.add:hover:not([aria-disabled="true"]) { background: var(--bg); color: var(--text); }
+.add[aria-disabled="true"] { color: var(--r5); cursor: default; }
+
+.form { padding: 12px 16px 16px; border-top: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.genre { display: block; margin-top: 8px; }
+.lbl { display: block; color: var(--mut); font-size: 12px; margin: 0 0 4px 2px; }
+.send { display: flex; gap: 8px; }
+.sendBtn {
+  flex: none; width: 40px; border-radius: 10px;
+  display: grid; place-items: center;
+  background: var(--text); color: var(--bg);
+}
+.sendBtn:disabled { opacity: .3; }
+.err { color: var(--r1); font-size: 12px; margin-top: 6px; }
+
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .panel, .spin { animation: none; }
+}

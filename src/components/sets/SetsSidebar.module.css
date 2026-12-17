@@ -1,0 +1,188 @@
+/* Right-hand Sets sidebar. Width comes from --sets-w, set on the mix layout. */
+.side {
+  position: sticky; top: 0; z-index: 4;
+  flex: none; align-self: flex-start;
+  width: var(--sets-w); height: 100dvh;
+  display: flex; flex-direction: column;
+  background: var(--bg);
+  border-left: 1px solid var(--line);
+  overflow: hidden;
+}
+
+/* collapsed: a slim rail with just the toggle */
+.rail { align-items: center; padding-top: 16px; }
+.railBtn {
+  position: relative;
+  width: 36px; height: 36px; border-radius: 10px;
+  display: grid; place-items: center;
+  color: var(--mut);
+}
+.railBtn:hover { background: var(--surface); color: var(--text); }
+.railCount {
+  position: absolute; top: -2px; right: -4px;
+  min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px;
+  background: var(--r5); color: var(--bg);
+  font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;
+}
+
+.head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 12px 12px 20px;
+}
+.headTitle { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.headTitle svg { color: var(--r5); }
+.count { color: var(--faint); font-weight: 400; }
+.headActions { display: flex; gap: 2px; }
+.iconBtn:disabled { opacity: .35; cursor: default; }
+.iconBtn:disabled:hover { background: none; color: var(--mut); }
+
+/* import/export feedback; always in the DOM so screen readers announce changes */
+.notice { margin: 0 16px; font-size: 12px; color: var(--r5); }
+.notice:not(:empty) { margin-bottom: 12px; }
+.noticeError { color: var(--r1); }
+
+.iconBtn {
+  flex: none;
+  width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center;
+  color: var(--mut);
+}
+.iconBtn:hover { background: var(--raised); color: var(--text); }
+
+.newRow { display: flex; gap: 8px; margin: 0 16px 16px; }
+.newSet, .save {
+  flex: 1;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  height: 36px; border-radius: 10px;
+  font-size: 13px;
+  transition: all .15s;
+}
+.newSet { background: var(--text); color: var(--bg); font-weight: 600; }
+.newSet:hover { opacity: .9; }
+.save { border: 1px dashed rgba(255, 255, 255, .14); color: var(--mut); }
+.save:hover:not(:disabled) { color: var(--text); border-color: rgba(255, 255, 255, .26); background: var(--surface); }
+.save:disabled { opacity: .4; cursor: default; }
+
+.sets {
+  list-style: none; padding: 0 16px 96px; margin: 0;
+  flex: 1; overflow: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 10px;
+}
+
+.empty { padding: 24px 24px 0; color: var(--mut); font-size: 13px; text-align: center; }
+.empty b { display: block; color: var(--text); font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+
+/* each set is its own card, so sets read as clearly separate */
+.card {
+  flex: none;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  transition: border-color .15s;
+}
+.card:hover, .cardOpen { border-color: rgba(255, 255, 255, .16); }
+
+.cardTop { display: flex; align-items: center; padding-right: 8px; }
+.cardHead {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; gap: 8px;
+  padding: 12px 8px 12px 10px;
+  text-align: left; border-radius: 12px;
+}
+.chev { flex: none; color: var(--mut); transition: transform .15s; }
+.cardOpen .chev { transform: rotate(90deg); }
+.cardText { display: flex; flex-direction: column; min-width: 0; }
+.cardTitle { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cardMeta { color: var(--mut); font-size: 12px; }
+
+.renameField { display: block; width: calc(100% - 16px); margin: 8px; }
+
+.body { border-top: 1px solid var(--line); padding: 6px 6px 8px; }
+.rows { list-style: none; padding: 0; margin: 0; }
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px 32px minmax(0, 1fr) 28px auto auto;
+  gap: 8px; align-items: center;
+  padding: 6px; border-radius: 8px;
+  font-size: 13px;
+  background: var(--surface);
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+.row:hover { background: var(--raised); }
+.rowDragging { z-index: 1; background: var(--raised); box-shadow: 0 6px 20px rgba(0, 0, 0, .45); }
+
+/* The number turns into a grip on hover; it's also the keyboard drag handle. */
+.grip {
+  height: 32px; border-radius: 6px;
+  display: grid; place-items: center;
+  color: var(--mut); cursor: grab; touch-action: none;
+}
+.gripDots { display: none; font-size: 13px; letter-spacing: -2px; }
+.row:hover .gripDots, .grip:focus-visible .gripDots, .rowDragging .gripDots { display: inline; }
+.row:hover .n, .grip:focus-visible .n, .rowDragging .n { display: none; }
+.rowDragging .grip { cursor: grabbing; }
+.n, .bpm { color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
+
+.rowActions { display: flex; }
+.rowBtn {
+  width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center;
+  color: var(--mut);
+}
+.rowBtn:hover:not([aria-disabled="true"]) { background: var(--bg); color: var(--text); }
+.remove { color: var(--faint); }
+.remove:hover:not([aria-disabled="true"]) { color: var(--r1); }
+
+.undo {
+  display: flex; align-items: center; gap: 8px;
+  margin: 4px 2px 0; padding: 4px 4px 4px 10px; border-radius: 8px;
+  background: var(--bg); font-size: 12px; color: var(--mut);
+}
+.undoText { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.undoBtn { flex: none; height: 24px; padding: 0 10px; border-radius: 99px; color: var(--r5); font-weight: 600; }
+.undoBtn:hover { background: var(--surface); }
+
+.prompt { padding: 8px 8px 0; color: var(--text); font-size: 13px; font-weight: 600; }
+
+/* inline song picker */
+.picker { margin: 6px 2px 0; padding: 8px; border-radius: 10px; background: var(--bg); }
+.searchWrap { position: relative; display: block; }
+.searchWrap input { padding-left: 32px; }
+.searchIcon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--mut); pointer-events: none; }
+.pickerStatus { padding: 10px 4px 2px; color: var(--mut); font-size: 12px; }
+.pickerList { list-style: none; padding: 0; margin: 4px 0 0; max-height: 240px; overflow: auto; }
+.pickRow { display: flex; align-items: center; gap: 8px; padding: 5px 4px; border-radius: 8px; font-size: 13px; }
+.pickRow:hover { background: var(--surface); }
+.pickerDone { display: block; margin: 8px 0 0 auto; height: 26px; padding: 0 10px; border-radius: 99px; color: var(--mut); font-size: 12px; }
+.pickerDone:hover { color: var(--text); background: var(--surface); }
+
+.noTracks { padding: 10px 8px; color: var(--mut); font-size: 13px; }
+
+.actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 8px 4px 0 6px; }
+.addSongs {
+  margin-right: auto;
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 12px; border-radius: 99px;
+  background: var(--text); color: var(--bg);
+  font-size: 12px; font-weight: 600;
+}
+.addSongs:hover { opacity: .9; }
+.confirm {
+  height: 28px; padding: 0 10px; border-radius: 99px;
+  color: var(--r1); font-size: 12px; font-weight: 600;
+  border: 1px solid currentColor;
+}
+
+/* On narrower screens the open sidebar floats over the mix instead of squeezing it. */
+@media (max-width: 1099px) {
+  .side:not(.rail) {
+    position: fixed; right: 0; top: 0; z-index: 7; /* over Ask Gemini, under sheets */
+    width: min(360px, 100%);
+    box-shadow: -16px 0 48px rgba(0, 0, 0, .5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chev { transition: none; }
+}

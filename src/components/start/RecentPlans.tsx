@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useMemo } from 'react';
 import { plural, timeAgo } from '../../lib/format';
 import { avgMix } from '../../lib/plan';
@@ -61,7 +62,7 @@ export function RecentPlans({
               aria-label={`Remove “${plan.title}” from recent plans`}
               onClick={() => onRemove(plan.id)}
             >
-              ✕
+              <X size={15} aria-hidden="true" />
             </button>
           </li>
         ))}

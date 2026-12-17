@@ -51,3 +51,19 @@ export interface PlanFileV1 {
   tracks: Track[];
   transitions: { from: string; to: string; rating: Rating; note: string }[];
 }
+
+/** A small saved group of tracks, kept in the Sets sidebar and shared across plans. */
+export interface MixSet {
+  id: string;
+  title: string;
+  tracks: Track[];
+  created: number;
+}
+
+/** `.mixsets.json`, schema v1: every set in the Sets sidebar. */
+export interface SetsFileV1 {
+  version: 1;
+  kind: 'mixsets';
+  exported: number;
+  sets: MixSet[];
+}
